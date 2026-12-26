@@ -1,5 +1,5 @@
 {
-const VER={v:4,name:'1.3'};
+const VER={v:5,name:'1.4'};
 // ===== أدوات =====
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -61,8 +61,8 @@ function pickWord(k,v,except){k=bare(k);const ci=WK.indexOf(k),all=[];TIER[v].fo
 // ===== سين جيم: الأسئلة =====
 // فئات الصور تحتاج نت، وفئات البوستر تحتاج مفتاح TMDB مجاني يحطه صاحب الجهاز
 const NET=window.Yamaa||/github\.io$/.test(location.hostname)||location.protocol==='file:';let tmdb=load('tmdb-key','');
-{const mk=(ks,t,ask)=>{const seen=new Set(),q={2:[],4:[],6:[]};for(const l of[2,4,6])for(const k of ks)for(const x of SJ[k].q[l]){const a=x[1];if(!/^g\d/.test(x[2])||/[\u0600-\u06ff]/.test(a)||seen.has(a)||!/أي فيلم|أي مسلسل|شنو الفيلم/.test(x[0])&&!/plot|cast/.test(k))continue;seen.add(a);q[l].push([ask,a,'T'+t,'P:full','t:'+t+':'+a])}return q};
-SJ['#movie']={n:'بوستر فيلم',i:'🎟️',q:mk(['plot','cast','movies'],'movie','شنو هالفيلم؟')};SJ['#tv']={n:'بوستر مسلسل',i:'📡',q:mk(['serplot','series'],'tv','شنو هالمسلسل؟')}}
+{const mk=(ks,t,ask)=>{const seen=new Set(),q={2:[],4:[],6:[]};for(const l of[2,4,6])for(const k of ks)for(const x of SJ[k].q[l]){const a=x[1];if(!/^g\d/.test(x[2])||/[\u0600-\u06ff]/.test(a)||seen.has(a)||!/أي فيلم|أي مسلسل|أي أنمي|من وين؟/.test(x[0])&&!/plot|cast/.test(k))continue;seen.add(a);q[l].push([ask,a,'T'+t,'P:full','t:'+t+':'+a])}return q};
+SJ['#movie']={n:'بوستر فيلم',i:'🎟️',q:mk(['plot','cast','movies'],'movie','شنو هالفيلم؟')};SJ['#tv']={n:'بوستر مسلسل',i:'📡',q:mk(['serplot','series'],'tv','شنو هالمسلسل؟')};SJ['#anime']={n:'بوستر أنمي',i:'🎌',q:mk(['anime'],'an','شنو هالأنمي؟')};SJ['#toon']={n:'بوستر كرتون',i:'🧚',q:mk(['toons'],'multi','شنو هالكرتون؟')}}
 const isP=x=>x?.[3]?.[0]==='P';
 const sjKeys=()=>[...Object.keys(SJ).filter(k=>k[0]==='#'?tmdb&&NET:NET||!['guess','zoom','pixel','places','carpic'].includes(k)).sort((a,b)=>(b[0]==='#')-(a[0]==='#')),...WK.map(k=>'@'+k)];
 const isW=k=>S.game==='wlk'||k?.[0]==='@',bare=k=>k.replace('@','');
@@ -86,8 +86,13 @@ const media=m=>{if(!m)return'';if(m[0]==='f'){return `<div class="md">${flagDiv(
 const FLAG=Object.fromEntries([2,4,6].flatMap(l=>SJ.flags.q[l]).map(x=>[x[1],x[3]]));
 const picC=load('pic-cache',{}),picP={};
 const tm=async p=>{const v4=tmdb.length>40;const r=await fetch('https://api.themoviedb.org/3/'+p+(v4?'':(p.includes('?')?'&':'?')+'api_key='+encodeURIComponent(tmdb)),v4?{headers:{Authorization:'Bearer '+tmdb}}:{});if(!r.ok)throw r.status;return r.json()};
-async function poster(ref){const [,t,...n]=ref.split(':'),name=n.join(':').replace(/ \(\d{4}\)/,'');const f=(await tm(`search/${t}?query=${encodeURIComponent(name)}`)).results.sort((a,b)=>(b.vote_count||0)-(a.vote_count||0));const hit=f.find(x=>(x.title||x.name).toLowerCase()===name.toLowerCase())||f[0];if(!hit)return'';
- const im=await tm(`${t}/${hit.id}/images?include_image_language=null`);const p=im.posters[0]||im.backdrops[0];return p?'https://image.tmdb.org/t/p/w780'+p.file_path:''} // بدون كتابة عشان ما ينكشف الاسم
+const nrm=x=>(x||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+async function poster(ref){const [kind,t,...n]=ref.split(':'),name=n.join(':').replace(/ \(\d{4}\)/,''),q=nrm(name),T=t==='an'?'tv':t; // t: بدون كتابة للسؤال، T: البوستر العادي مع الجواب
+ let f=(await tm(`search/${T}?query=${encodeURIComponent(name)}`)).results.filter(x=>x.media_type!=='person').sort((a,b)=>(b.vote_count||0)-(a.vote_count||0));
+ if(t==='an')f=[...f.filter(x=>x.original_language==='ja'),...f.filter(x=>x.original_language!=='ja')];
+ const N=x=>[x.title,x.name,x.original_title,x.original_name].map(nrm),hit=f.find(x=>N(x).includes(q))||f.find(x=>N(x).some(y=>y&&y.includes(q)))||(/[\u0600-\u06ff]/.test(name)?null:f[0]);if(!hit)return'';
+ if(kind==='T')return hit.poster_path?'https://image.tmdb.org/t/p/w500'+hit.poster_path:'';
+ const im=await tm(`${hit.media_type||T}/${hit.id}/images?include_image_language=null`);const p=im.posters[0]||im.backdrops[0];return p?'https://image.tmdb.org/t/p/w780'+p.file_path:''}
 const IMG={};
 function photo(ref,big){const id=ref+(big?'+':'');return IMG[id]=IMG[id]||(ref[0]==='t'?poster(ref):wiki(ref,big)).then(u=>u?new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u}):Promise.reject()).then(i=>{IMG[id].img=i;return i}).catch(e=>{delete IMG[id];throw e})}
 const bigOf=x=>/^P:z/.test(x[3]);
@@ -99,13 +104,34 @@ function drawPhoto(){const c=$('.cvs');if(!c||!S.q)return;const q=S.q,x=qOf(q),i
 function startPhoto(q){const x=qOf(q);q.run=false;q.fail=false;photo(x[4],bigOf(x)).then(()=>{if(S.q===q&&S.screen==='q'&&!q.show){q.run=true;render()}},()=>{if(S.q===q&&S.screen==='q'){q.fail=true;render()}})}
 function wiki(ref0,big){const ref=ref0+(big?'+':''),src=ref0;return wiki_(ref,src,big?1280:500)}
 function wiki_(ref,src,size){if(picC[ref])return Promise.resolve(picC[ref]);if(picP[ref])return picP[ref];const [,l,...t]=src.split(':');
- return picP[ref]=fetch(`https://${l}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=${size}&pilicense=free&redirects=1&titles=${encodeURIComponent(t.join(':'))}`).then(r=>r.json()).then(j=>{const u=Object.values(j.query.pages)[0].thumbnail?.source;if(!u)return'';const k=Object.keys(picC);if(k.length>400)delete picC[k[0]];picC[ref]=u;save('pic-cache',picC);return u}).catch(()=>{delete picP[ref];return''})}
+ return picP[ref]=fetch(`https://${l}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=${size}&pilicense=free&redirects=1&titles=${encodeURIComponent([...new Set([t.join(':'),l==='ar'?t.join(':').replace(/^ال/,''):t.join(':')])].join('|'))}`).then(r=>r.json()).then(j=>{const m={};for(const a of[...(j.query.normalized||[]),...(j.query.redirects||[])])m[a.from]=a.to;let u='';for(let x of[t.join(':'),t.join(':').replace(/^ال/,'')]){for(let i=0;i<4&&m[x];i++)x=m[x];u=Object.values(j.query.pages).find(p=>p.title===x)?.thumbnail?.source;if(u)break}if(!u)return'';const k=Object.keys(picC);if(k.length>400)delete picC[k[0]];picC[ref]=u;save('pic-cache',picC);return u}).catch(()=>{delete picP[ref];return''})}
 const flagOf=x=>x[4]?.[0]==='f'?x[4]:FLAG[x[1]]||'';
-const picOf=(k,x)=>k==='flags'||k==='maps'&&0?'':x[4]?.[0]==='w'?x[4]:flagOf(x);
-const preload=x=>{if(!isP(x)&&x[4]?.[0]==='w')wiki(x[4]).then(u=>{if(u)new Image().src=u})};
+const strip=w=>w.replace(/\s*\(.*?\)/g,'').trim();
+const picWord=w=>{w=strip(w);const n=w.replace(/^ال/,'');for(const v of[w,n,'ال'+n])if(PIC[v]!==undefined)return PIC[v]?'w:en:'+PIC[v]:'w:ar:'+v;return''};
+const film=(t,n)=>tmdb&&NET&&n?`T:${t}:${n}`:'';
+// الصورة اللي تطلع مع الجواب. الفئات الدينية ما نحط لها صور أشخاص أبد
+function picOf(k,x){if(k==='flags'||/^(islam|ayah|complete|proverbs|songs|math|truefalse)$/.test(k))return'';const q=x[0],a=x[1],lat=!/[\u0600-\u06ff]/.test(a);
+ if(x[4]?.[0]==='w')return x[4];
+ if(/^(movies|plot|cast|arplot)$/.test(k))return film('movie',q.match(/فيلم (.+?)؟$/)?.[1]&&/أخرج|بطل/.test(q)?q.match(/فيلم (.+?)؟$/)[1]:a);
+ if(k==='arabfilms')return film('movie',q.match(/"(.+?)"/)?.[1]);
+ if(/^(series|serplot)$/.test(k))return film('tv',a);if(k==='anime')return film('an',a);if(k==='toons')return film('multi',a);
+ if(k==='emoji'&&lat)return film('multi',a);
+ if(k==='elements'){const e=ELM[a]||ELM[q.match(/عنصر (.+?)؟/)?.[1]];return e?'w:en:'+e:''}
+ if(k==='football'&&/^ملعب/.test(q))return'w:en:'+q.match(/ملعب (.+?) حق/)[1];
+ const f=flagOf(x);if(f)return f;
+ if(k==='english')return picWord(lat?q.match(/"(.+?)"/)?.[1]||'':a);
+ if(k==='grocery')return picWord(q.match(/تلقى (.+?)؟/)?.[1]||a);
+ if(k==='inventions')return picWord(q.match(/^منو اخترع أو (?:طوّر|اكتشف) (.+?)؟$/)?.[1]||'');
+ if(k==='arabic'&&!/معنى/.test(q)||k==='history')return'';
+ return picWord(a)}
+const picAlf=x=>x.t==='ديني'?'':FLAG[x.a]||picWord(x.a);
+const picWlk=(k,w)=>{k=bare(k);return k==='movies'?film('movie',w):k==='series'?film('tv',w):FLAG[w]||picWord(w)};
+const picBox=(p,fb)=>p?`<div class="pic" ${p[0]!=='f'?`data-p="${esc(p)}" data-f="${fb||''}"`:''}>${p[0]==='f'?flagDiv(p):''}</div>`:'';
+const anyPic=ref=>/^t:/i.test(ref)?(picC[ref]?Promise.resolve(picC[ref]):poster(ref).then(u=>{if(u){picC[ref]=u;save('pic-cache',picC)}return u})).catch(()=>''):wiki(ref);
+const preload=ref=>{if(NET&&ref&&ref[0]!=='f')anyPic(ref).then(u=>{if(u)new Image().src=u})};
 const flagDiv=m=>{const i=+m.slice(2);return `<div class="fl" role="img" aria-label="علم" style="background-position:${i%14/13*100}% ${(i/14|0)/13*100}%"></div>`};
-function showPic(){const e=$('.pic[data-p]');if(!e)return;const ref=e.dataset.p,fb=e.dataset.f;e.removeAttribute('data-p');wiki(ref).then(u=>{if(!e.isConnected)return;if(!u){if(fb)e.innerHTML=flagDiv(fb);else e.remove();fit();return}
- const im=new Image();im.alt='';im.onload=()=>{e.innerHTML='';e.append(im);const s=document.createElement('small');s.textContent='ويكيميديا كومنز';e.append(s);fit()};im.onerror=()=>{if(fb)e.innerHTML=flagDiv(fb);else e.remove();fit()};im.src=u})}
+function showPic(){const e=$('.pic[data-p]');if(!e)return;const ref=e.dataset.p,fb=e.dataset.f;e.removeAttribute('data-p');anyPic(ref).then(u=>{if(!e.isConnected)return;if(!u){if(fb)e.innerHTML=flagDiv(fb);else e.remove();fit();return}
+ const im=new Image();im.alt='';im.onload=()=>{e.innerHTML='';e.append(im);const s=document.createElement('small');s.textContent=ref[0]==='T'?'TMDB':'ويكيميديا كومنز';e.append(s);fit()};im.onerror=()=>{if(fb)e.innerHTML=flagDiv(fb);else e.remove();fit()};im.src=u})}
 // ===== الباركود =====
 const WURL='https://halaskar92.github.io/yamaa/w.html#';
 const enc=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t).map(b=>b^90))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -163,19 +189,19 @@ q(){const q=S.q,v=VALS[q.n%3],c=cat(q.k),L=S.life[S.turn],tf=!isW(q.k)&&qOf(q)[2
  let body,act;
  if(!isW(q.k)){const x=qOf(q),m=x[3]||'',pc=q.show&&!isP(x)?picOf(q.k,x):'',qr=q.k==='ayah'||q.k==='complete',md=media(m),lead=/^[qa]:/.test(m)?m.slice(2):'';
   body=`<div class="tags"><span class="tag v">${v}</span><span class="tag">${c.i} ${c.n}</span>${lead?`<span class="tag">${esc(lead)}</span>`:md?`<span class="tag">${esc(x[0])}</span>`:''}</div>
-  <div class="qb ${md?'v':''} ${pc?'hp2':''}">${q.fail?`<div class="qx"><p class="qt">الصورة ما فتحت، تأكد من النت</p></div>`:md||`<div class="qx"><p class="qt ${qr?'qr':''}" dir="auto">${esc(x[0])}</p></div>`}${pc?`<div class="pic" ${pc[0]==='w'?`data-p="${esc(pc)}" data-f="${x[4]?.[0]==='w'?FLAG[x[1]]||'':''}"`:''}>${pc[0]==='f'?flagDiv(pc):''}</div>`:''}</div>
+  <div class="qb ${md?'v':''} ${pc?'hp2':''}">${q.fail?`<div class="qx"><p class="qt">الصورة ما فتحت، تأكد من النت</p></div>`:md||`<div class="qx"><p class="qt ${qr?'qr':''}" dir="auto">${esc(x[0])}</p></div>`}${picBox(pc,x[4]?.[0]==='w'?FLAG[x[1]]:'')}</div>
   ${q.let&&!q.show?`<div class="hint ${qr?'qr':''}" dir="auto">${esc(firsts(x[1]))}</div>`:''}
   ${q.opts?`<div class="opts">${q.opts.map((o,i)=>`<button class="opt ${q.k==='complete'?'qr':''} ${q.show&&o===x[1]?'ok':q.bad.includes(i)?'no':''}" dir="auto" data-a="opt" data-i="${i}" ${q.show||q.bad.includes(i)?'disabled style="opacity:1"':''}>${esc(o)}</button>`).join('')}</div>`:''}
   ${q.show&&!q.opts?`<div class="ans ${q.k==='complete'?'qr':''}" dir="auto">${esc(x[1])}</div>`:''}`;
   act=q.fail?'<button class="gold" data-a="other">غيّر السؤال</button><button class="line" data-a="cancel" style="flex:0 1 auto">رجوع</button>':q.show?award('محد جاوب'):'<button class="gold" data-a="show">الجواب</button><button class="line" data-a="cancel" style="flex:0 1 auto">رجوع</button>';
  }else{const w=decode(q.code);
-  body=`<div class="tags"><span class="tag v">${v}</span><span class="tag">${c.i} ${c.n}</span>${q.duo?'<span class="tag">ممثلين اثنين</span>':''}</div><div class="qb">${q.show?`<div class="qx"><p class="qt" dir="auto">${esc(w.w)}</p></div>`:`${qr(w.w)}<div class="cd"><span>صوّر الباركود</span><small>أو اكتب الرقم بشاشة الممثل</small><div class="code">${q.code}</div></div>`}</div>`;
+  body=`<div class="tags"><span class="tag v">${v}</span><span class="tag">${c.i} ${c.n}</span>${q.duo?'<span class="tag">ممثلين اثنين</span>':''}</div><div class="qb">${q.show?`<div class="qx"><p class="qt" dir="auto">${esc(w.w)}</p></div>${picBox(picWlk(q.k,w.w))}`:`${qr(w.w)}<div class="cd"><span>صوّر الباركود</span><small>أو اكتب الرقم بشاشة الممثل</small><div class="code">${q.code}</div></div>`}</div>`;
   act=award('محد عرف')+`<button class="line" data-a="show">${q.show?'خبّها':'اكشفها'}</button>`}
  return bar(GN[S.game])+`<div class="play"><div class="qc">${body}</div><div class="side">${ring()}<div class="helps">${!isW(q.k)?hp('let','أول حرف')+hp('mc','خيارات'):hp('swap','غيّرها')+hp('time','+30 ث')+hp('duo','ممثلين')}</div></div><div class="act">${act}</div></div>`},
 ai(){const A=S.alf,r=A.r;return bar(RN[r],`<small>${PT[r]} نقطة</small>`)+`<div class="mid ri"><h1>${['ألف باء تاء','الفزعة','آخر حرفين'][r]}</h1><div class="big">${r===1?'؟':A.qs[0].L}</div><p>${[`نبدأ من حرف ${A.qs[0].L} لين حرف ${A.qs[11].L}`,'الفزعة تكشف أول حرف وتنزل النقاط لـ100','كل الأجوبة تنتهي بهالحرفين'][r]}</p><div class="row"><button class="gold" data-a="round">يلا</button><button class="line" data-a="home">الرئيسية</button></div></div>`},
 aq(){const A=S.alf,x=A.qs[A.i],r=A.r,hid=r===1&&!A.faz&&!A.show,p=r===1&&A.faz?100:PT[r];
  return bar(RN[r],`<small>${A.i+1} من 12</small>`)+`<div class="dots">${A.qs.map((_,j)=>`<i class="${j===A.i?'cu':A.res[j]>=0?'d'+A.res[j]:''}"></i>`).join('')}</div>
- <div class="play"><div class="qc"><div class="tags"><span class="tag v">${p}</span><span class="tag">${esc(x.t)}</span><span class="tag">${['سهل','متوسط','صعب'][A.i/4|0]}</span></div><div class="qb"><div class="lt">${hid?'؟':x.L}</div><div class="qx"><p class="qt">${esc(x.q)}</p></div>${A.show&&FLAG[x.a.replace(/^دولة /,'')]?`<div class="pic">${flagDiv(FLAG[x.a])}</div>`:''}</div>${A.show?`<div class="ans">${esc(x.a)}</div>`:''}</div>
+ <div class="play"><div class="qc"><div class="tags"><span class="tag v">${p}</span><span class="tag">${esc(x.t)}</span><span class="tag">${['سهل','متوسط','صعب'][A.i/4|0]}</span></div><div class="qb"><div class="lt">${hid?'؟':x.L}</div><div class="qx"><p class="qt">${esc(x.q)}</p></div>${A.show?picBox(picAlf(x)):''}</div>${A.show?`<div class="ans">${esc(x.a)}</div>`:''}</div>
  <div class="side">${ring()}${r===1?`<div class="helps"><button class="hp" data-a="faz" ${A.faz||A.show?'disabled':''}>فزعة<b>أول حرف</b></button></div>`:''}</div>
  <div class="act">${A.show?award('محد جاوب'):'<button class="gold" data-a="show">الجواب</button><button class="line" data-a="home" style="flex:0 1 auto">الرئيسية</button>'}</div></div>`},
 end(){const [a,b]=S.score;return `<div class="mid fin"><svg class="cup" viewBox="0 0 100 100" aria-hidden="true"><path d="M26 10h48v8h16c0 22-8 32-22 34-3 8-8 12-13 14v10h15v14H30V76h15V66c-5-2-10-6-13-14C18 50 10 40 10 18h16zm-8 16c1 9 5 14 11 16-2-5-3-10-3-16zm64 0h-8c0 6-1 11-3 16 6-2 10-7 11-16z" fill="#ffc93c"/><path d="M38 18c0 16 3 28 9 36-14-6-16-22-15-36z" fill="#fff" opacity=".55"/></svg>
@@ -215,7 +241,7 @@ function ask(A){Object.assign(A,{left:S.secs.alf,max:S.secs.alf,run:true,show:fa
 
 const act={
  tm(){dlg(`بوسترات الأفلام والمسلسلات<ol class="tms"><li>سوّ حساب مجاني بموقع themoviedb.org</li><li>من Settings ثم API انسخ API Key</li><li>الصقه هني، ويثبت بهالجهاز بس</li></ol><input id="tk" type="password" autocomplete="off" placeholder="API Key" value="${esc(tmdb)}"><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small>`,[['حفظ','tmSave'],['إلغاء','x']])},
- async tmSave(d){const v=d.v.trim();if(!v){tmdb='';save('tmdb-key','');render();return}const o=tmdb;tmdb=v;let m='البوسترات اشتغلت، بتلقى فئتين جديدة أول القائمة';try{await tm('configuration');save('tmdb-key',v)}catch(e){tmdb=o;m=e===401?'المفتاح غلط، انسخه مرة ثانية':'ما قدرنا نتأكد، شيّك على النت'}render();dlg(m,[['تم','x']])},
+ async tmSave(d){const v=d.v.trim();if(!v){tmdb='';save('tmdb-key','');render();return}const o=tmdb;tmdb=v;let m='البوسترات اشتغلت، بتلقى 4 فئات جديدة أول القائمة';try{await tm('configuration');save('tmdb-key',v)}catch(e){tmdb=o;m=e===401?'المفتاح غلط، انسخه مرة ثانية':'ما قدرنا نتأكد، شيّك على النت'}render();dlg(m,[['تم','x']])},
  color(d){const i=+d.i,o='الفريق '+COL[S.cols[i]][1];if(S.teams[i]===o)S.teams[i]='الفريق '+COL[d.n][1];S.cols[i]=+d.n;render()},
  checkUpd(){upMsg='قاعد أشيّك...';render();native?native.check():webCheck(true)},
  update(){if(upd.kind==='site'){location.reload();return}if(upd.kind==='apk'){upMsg='قاعد أنزّل...';render()}native.apply(upd.kind)},
@@ -228,7 +254,7 @@ const act={
  begin(){S.score=[0,0];S.turn=Math.random()<.5?0:1;S.board={};S.alf=null;S.picks.flat().forEach(k=>S.board[k]=[-1,-1,-1,-1,-1,-1]);S.qs={};S.life=[0,1].map(()=>({let:2,mc:2,swap:1,time:1,duo:1}));go('board');startScene(turnScene)},
  open(d){const n=+d.i,v=VALS[n%3],id=d.k+n,w=isW(d.k),s=S.secs[w?'wlk':S.game];let q=S.qs[id]; // السؤال يثبت على خانته لين ينتهي
   if(!q){q={k:d.k,n,left:s,max:s,show:false,steal:false,bad:[]};if(w)q.code=pickWord(d.k,v);else Object.assign(q,pickQ(d.k,v))}
-  ps=[];if(q.left<=0)q.left=q.max;q.run=!w&&!q.show;S.q=S.qs[id]=q;if(!w)preload(qOf(q));const ph=!w&&isP(qOf(q))&&!q.show;if(ph)q.run=false;go('q');if(ph)startPhoto(q)},
+  ps=[];if(q.left<=0)q.left=q.max;q.run=!w&&!q.show;S.q=S.qs[id]=q;preload(w?picWlk(q.k,decode(q.code).w):isP(qOf(q))?'':picOf(q.k,qOf(q)));const ph=!w&&isP(qOf(q))&&!q.show;if(ph)q.run=false;go('q');if(ph)startPhoto(q)},
  time(){const q=cur();if(q.show&&!qW()||q.fail||$('.md.wait'))return;if(q.left<=0)q.left=q.max;q.run=!q.run;q.run?run():stop();drawTime();snap()},
  show(){const q=cur();if(qW()){q.show=!q.show}else{q.show=true;q.run=false}render()},
  other(){const q=S.q;Object.assign(q,pickQ(q.k,VALS[q.n%3]),{fail:false,let:false,opts:null,bad:[]});render();if(isP(qOf(q)))startPhoto(q)},
