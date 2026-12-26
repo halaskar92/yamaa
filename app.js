@@ -1,5 +1,5 @@
 {
-const VER={v:3,name:'1.2'};
+const VER={v:4,name:'1.3'};
 // ===== أدوات =====
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -59,12 +59,17 @@ function pickWord(k,v,except){k=bare(k);const ci=WK.indexOf(k),all=[];TIER[v].fo
  const c=p[Math.random()*p.length|0];used.wlk.add(c);saveUsed('wlk');return c}
 
 // ===== سين جيم: الأسئلة =====
-const SK=[...Object.keys(SJ),...WK.map(k=>'@'+k)];
+// فئات الصور تحتاج نت، وفئات البوستر تحتاج مفتاح TMDB مجاني يحطه صاحب الجهاز
+const NET=window.Yamaa||/github\.io$/.test(location.hostname)||location.protocol==='file:';let tmdb=load('tmdb-key','');
+{const mk=(ks,t,ask)=>{const seen=new Set(),q={2:[],4:[],6:[]};for(const l of[2,4,6])for(const k of ks)for(const x of SJ[k].q[l]){const a=x[1];if(!/^g\d/.test(x[2])||/[\u0600-\u06ff]/.test(a)||seen.has(a)||!/أي فيلم|أي مسلسل|شنو الفيلم/.test(x[0])&&!/plot|cast/.test(k))continue;seen.add(a);q[l].push([ask,a,'T'+t,'P:full','t:'+t+':'+a])}return q};
+SJ['#movie']={n:'بوستر فيلم',i:'🎟️',q:mk(['plot','cast','movies'],'movie','شنو هالفيلم؟')};SJ['#tv']={n:'بوستر مسلسل',i:'📡',q:mk(['serplot','series'],'tv','شنو هالمسلسل؟')}}
+const isP=x=>x?.[3]?.[0]==='P';
+const sjKeys=()=>[...Object.keys(SJ).filter(k=>k[0]==='#'?tmdb&&NET:NET||!['guess','zoom','pixel','places','carpic'].includes(k)).sort((a,b)=>(b[0]==='#')-(a[0]==='#')),...WK.map(k=>'@'+k)];
 const isW=k=>S.game==='wlk'||k?.[0]==='@',bare=k=>k.replace('@','');
 const cat=k=>S.game==='sj'&&!isW(k)?SJ[k]:{n:(k[0]==='@'?'ولا كلمة: ':'')+WORDS[bare(k)].name,i:WI[bare(k)]};
 const qW=()=>S.screen==='q'&&S.q&&isW(S.q.k);
 const hash=s=>{let h=5381;for(const c of s)h=(h*33^c.codePointAt(0))>>>0;return h.toString(36)};
-function pickQ(k,v){const l=v/100,all=SJ[k].q[l].map((x,i)=>({x,i,id:k+hash(x[0]+(x[3]||''))}));
+function pickQ(k,v){const l=v/100,all=SJ[k].q[l].map((x,i)=>({x,i,id:k+hash(x[0]+(x[3]||'')+(isP(x)?x[4]:''))}));
  let p=all.filter(o=>!used.sj.has(o.id));if(!p.length){all.forEach(o=>used.sj.delete(o.id));p=all}
  const o=p[Math.random()*p.length|0];used.sj.add(o.id);saveUsed('sj');return {l,i:o.i}}
 const qOf=q=>SJ[q.k].q[q.l][q.i];
@@ -75,16 +80,29 @@ function options(q){const x=qOf(q),a=x[1];if(x[2]==='TF')return['صح','خطأ']
  return shuffle([a,...w.slice(0,3)])}
 const firsts=a=>a.split(/\s+/).map(w=>{const b=/^(ال|ٱل|لل)/.test(w)&&w.length>3&&!/[\u064b-\u065f\u06e1]/.test(w);const m=(b?w.slice(2):w).match(/^[^\p{L}\p{N}]*[\p{L}\p{N}]\p{M}*/u);return (b?'الـ':'')+(m?m[0]:w[0])+'...'}).join('  ');
 const media=m=>{if(!m)return'';if(m[0]==='f'){return `<div class="md">${flagDiv(m)}</div>`}
- if(m[0]==='m')return `<div class="md"><svg viewBox="0 0 200 150" role="img" aria-label="خريطة"><path d="${MAPS[m.slice(2)]}"/></svg></div>`;return''};
+ if(m[0]==='P')return `<div class="md ph wait"><canvas class="cvs"></canvas><span class="ld"></span></div>`;if(m[0]==='m')return `<div class="md"><svg viewBox="0 0 200 150" role="img" aria-label="خريطة"><path d="${MAPS[m.slice(2)]}"/></svg></div>`;return''};
 
 // ===== صور الأجوبة: أعلام من عندنا، وصور حرة من ويكيميديا =====
 const FLAG=Object.fromEntries([2,4,6].flatMap(l=>SJ.flags.q[l]).map(x=>[x[1],x[3]]));
 const picC=load('pic-cache',{}),picP={};
-function wiki(ref){if(picC[ref])return Promise.resolve(picC[ref]);if(picP[ref])return picP[ref];const [,l,...t]=ref.split(':');
- return picP[ref]=fetch(`https://${l}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=500&pilicense=free&redirects=1&titles=${encodeURIComponent(t.join(':'))}`).then(r=>r.json()).then(j=>{const u=Object.values(j.query.pages)[0].thumbnail?.source;if(!u)return'';const k=Object.keys(picC);if(k.length>400)delete picC[k[0]];picC[ref]=u;save('pic-cache',picC);return u}).catch(()=>{delete picP[ref];return''})}
+const tm=async p=>{const v4=tmdb.length>40;const r=await fetch('https://api.themoviedb.org/3/'+p+(v4?'':(p.includes('?')?'&':'?')+'api_key='+encodeURIComponent(tmdb)),v4?{headers:{Authorization:'Bearer '+tmdb}}:{});if(!r.ok)throw r.status;return r.json()};
+async function poster(ref){const [,t,...n]=ref.split(':'),name=n.join(':').replace(/ \(\d{4}\)/,'');const f=(await tm(`search/${t}?query=${encodeURIComponent(name)}`)).results.sort((a,b)=>(b.vote_count||0)-(a.vote_count||0));const hit=f.find(x=>(x.title||x.name).toLowerCase()===name.toLowerCase())||f[0];if(!hit)return'';
+ const im=await tm(`${t}/${hit.id}/images?include_image_language=null`);const p=im.posters[0]||im.backdrops[0];return p?'https://image.tmdb.org/t/p/w780'+p.file_path:''} // بدون كتابة عشان ما ينكشف الاسم
+const IMG={};
+function photo(ref,big){const id=ref+(big?'+':'');return IMG[id]=IMG[id]||(ref[0]==='t'?poster(ref):wiki(ref,big)).then(u=>u?new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u}):Promise.reject()).then(i=>{IMG[id].img=i;return i}).catch(e=>{delete IMG[id];throw e})}
+const bigOf=x=>/^P:z/.test(x[3]);
+function drawPhoto(){const c=$('.cvs');if(!c||!S.q)return;const q=S.q,x=qOf(q),im=IMG[x[4]+(bigOf(x)?'+':'')]?.img,b=c.parentElement;if(!im)return;b.classList.remove('wait');
+ const D=Math.min(devicePixelRatio||1,2),W=b.clientWidth,H=b.clientHeight,md=q.show?'full':x[3].slice(2),iw=im.naturalWidth,ih=im.naturalHeight,z=md[0]==='z'?{2:3,4:4.2,6:5.5}[md[1]]:1,sw=z>1?Math.min(iw,ih)*1.35/z:iw,sh=z>1?sw/1.35:ih,k=Math.min(W/sw,H/sh),w=Math.max(1,sw*k|0),h=Math.max(1,sh*k|0);
+ c.width=w*D;c.height=h*D;c.style.width=w+'px';c.style.height=h+'px';const g=c.getContext('2d');
+ if(md[0]==='p'){const t=q.steal?1:1-q.left/q.max,n=Math.round({2:13,4:10,6:8}[md[2]]*(1+2.6*t)),o=document.createElement('canvas');o.width=n;o.height=Math.max(1,Math.round(n*h/w));o.getContext('2d').drawImage(im,0,0,o.width,o.height);g.imageSmoothingEnabled=false;g.drawImage(o,0,0,c.width,c.height)}
+ else g.drawImage(im,(iw-sw)/2,(ih-sh)/2,sw,sh,0,0,c.width,c.height)}
+function startPhoto(q){const x=qOf(q);q.run=false;q.fail=false;photo(x[4],bigOf(x)).then(()=>{if(S.q===q&&S.screen==='q'&&!q.show){q.run=true;render()}},()=>{if(S.q===q&&S.screen==='q'){q.fail=true;render()}})}
+function wiki(ref0,big){const ref=ref0+(big?'+':''),src=ref0;return wiki_(ref,src,big?1280:500)}
+function wiki_(ref,src,size){if(picC[ref])return Promise.resolve(picC[ref]);if(picP[ref])return picP[ref];const [,l,...t]=src.split(':');
+ return picP[ref]=fetch(`https://${l}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=${size}&pilicense=free&redirects=1&titles=${encodeURIComponent(t.join(':'))}`).then(r=>r.json()).then(j=>{const u=Object.values(j.query.pages)[0].thumbnail?.source;if(!u)return'';const k=Object.keys(picC);if(k.length>400)delete picC[k[0]];picC[ref]=u;save('pic-cache',picC);return u}).catch(()=>{delete picP[ref];return''})}
 const flagOf=x=>x[4]?.[0]==='f'?x[4]:FLAG[x[1]]||'';
 const picOf=(k,x)=>k==='flags'||k==='maps'&&0?'':x[4]?.[0]==='w'?x[4]:flagOf(x);
-const preload=x=>{if(x[4]?.[0]==='w')wiki(x[4]).then(u=>{if(u)new Image().src=u})};
+const preload=x=>{if(!isP(x)&&x[4]?.[0]==='w')wiki(x[4]).then(u=>{if(u)new Image().src=u})};
 const flagDiv=m=>{const i=+m.slice(2);return `<div class="fl" role="img" aria-label="علم" style="background-position:${i%14/13*100}% ${(i/14|0)/13*100}%"></div>`};
 function showPic(){const e=$('.pic[data-p]');if(!e)return;const ref=e.dataset.p,fb=e.dataset.f;e.removeAttribute('data-p');wiki(ref).then(u=>{if(!e.isConnected)return;if(!u){if(fb)e.innerHTML=flagDiv(fb);else e.remove();fit();return}
  const im=new Image();im.alt='';im.onload=()=>{e.innerHTML='';e.append(im);const s=document.createElement('small');s.textContent='ويكيميديا كومنز';e.append(s);fit()};im.onerror=()=>{if(fb)e.innerHTML=flagDiv(fb);else e.remove();fit()};im.src=u})}
@@ -113,7 +131,7 @@ function run(){stop();tk=setInterval(()=>{const q=cur();if(!q||!q.run){stop();re
  drawTime();snap()},1000)}
 function steal(){const q=cur();q.steal=true;q.max=q.left=Math.max(10,Math.round(S.secs[S.game]/2));q.run=true;
  render();scene(`<div class="band" style="--c:${col(other(S.turn))}">الفرصة لـ${esc(S.teams[other(S.turn)])}</div>`,1250);run()}
-function drawTime(){const q=cur(),r=$('.ring');if(!q||!r)return;r.querySelector('b').textContent=q.left;r.querySelector('small').textContent=q.run?'وقّف':'شغّل';r.querySelector('.fg').style.strokeDashoffset=314*(1-q.left/q.max);r.classList.toggle('low',q.left<=5)}
+function drawTime(){const q=cur(),r=$('.ring');if(!q||!r)return;if(q.i!==undefined&&S.screen==='q'&&!isW(q.k)&&isP(qOf(q)))drawPhoto();r.querySelector('b').textContent=q.left;r.querySelector('small').textContent=q.run?'وقّف':'شغّل';r.querySelector('.fg').style.strokeDashoffset=314*(1-q.left/q.max);r.classList.toggle('low',q.left<=5)}
 const ring=()=>'<button class="ring" data-a="time" aria-label="المؤقت"><svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="50"/><circle class="fg" cx="55" cy="55" r="50" stroke-dasharray="314"/></svg><b></b><small></small></button>';
 const who=()=>cur()?.steal?other(S.turn):S.turn;
 
@@ -122,17 +140,17 @@ const bar=(mid,sub='')=>{const w=who(),t=i=>`<button class="tm c${i} ${w===i?'on
 const V={
 home(){const r=load('ymh-state',null),can=r&&(Object.keys(r.board||{}).length||r.alf)&&r.resume;
  return `<div class="mid">${updBar()}<div class="logo"><h1>يمعة</h1></div><div class="games">
- <button class="gm" data-a="game" data-g="sj"><i>س ج</i><h2>سين جيم</h2><p>${SK.length} فئة، 200 و400 و600</p></button>
+ <button class="gm" data-a="game" data-g="sj"><i>س ج</i><h2>سين جيم</h2><p>${sjKeys().length} فئة، 200 و400 و600</p></button>
  <button class="gm" data-a="game" data-g="alf"><i>أ ب</i><h2>ألف بائية</h2><p>3 جولات حروف وألغاز</p></button>
  <button class="gm" data-a="game" data-g="wlk"><i>!؟</i><h2>ولا كلمة</h2><p>مثّلها بدون ما تتكلم</p></button></div>
- <div class="row">${can?`<button class="gold" data-a="resume">كمّل ${GN[r.game]}</button>`:''}<button class="line" data-a="actor">شاشة الممثل</button>${native||onWeb?`<button class="line ver" data-a="checkUpd">${upMsg||'نسخة '+VER.name}</button>`:''}</div></div>`},
+ <div class="row">${can?`<button class="gold" data-a="resume">كمّل ${GN[r.game]}</button>`:''}<button class="line" data-a="actor">شاشة الممثل</button>${NET?`<button class="line" data-a="tm">${tmdb?'البوسترات شغالة ✓':'شغّل بوسترات الأفلام'}</button>`:''}${native||onWeb?`<button class="line ver" data-a="checkUpd">${upMsg||'نسخة '+VER.name}</button>`:''}</div></div>`},
 setup(){const g=S.game,o={sj:[30,45,60,90],alf:[10,15,20,30],wlk:[45,60,90,120]}[g],R={
  sj:'<li>كل فريق يختار <b>3 فئات</b>، واللوحة فيها 36 سؤال.</li><li>إذا خلص الوقت، الفرصة تروح <b>للفريق الثاني</b>.</li><li>لكل فريق باللعبة: <b>أول حرف ×2</b> و<b>خيارات ×2</b>.</li>',
  alf:'<li>الأولى <b>100</b>: الأجوبة بالحروف بالترتيب من حرف عشوائي.</li><li>الثانية <b>200</b>: الفزعة تكشف أول حرف وتنزلها لـ100.</li><li>الثالثة <b>300</b>: كل الأجوبة تنتهي بنفس الحرفين.</li>',
  wlk:'<li>التلفزيون يعرض <b>باركود ورقم</b> بس.</li><li>الممثل <b>يصوّر الباركود</b> بكاميرا تلفونه وتطلع له الكلمة، أو يكتب الرقم بشاشة الممثل.</li><li>لكل فريق 3 مساعدات، كل وحدة مرة.</li>'}[g];
  return `<div class="mid"><div class="logo"><h1 style="font-size:clamp(40px,12vmin,120px)">${GN[g]}</h1></div><div class="form">${[0,1].map(i=>`<div class="f${i}"><label for="t${i}">${['الفريق الأول','الفريق الثاني'][i]}</label><input id="t${i}" maxlength="18" value="${esc(S.teams[i])}"><div class="sw">${COL.map((c,n)=>`<button data-a="color" data-i="${i}" data-n="${n}" style="background:${c[0]}" aria-label="${c[1]}" aria-pressed="${S.cols[i]===n}" ${S.cols[1-i]===n?'disabled':''}></button>`).join('')}</div></div>`).join('')}<div style="grid-column:1/-1"><label for="secs">الوقت</label><select id="secs">${o.map(x=>`<option value="${x}" ${x===S.secs[g]?'selected':''}>${x} ثانية</option>`).join('')}</select></div></div><ul class="rules">${R}</ul>
  <div class="row"><button class="gold" data-a="go">${g==='alf'?'يلا نبدأ':'اختاروا الفئات'}</button><button class="line" data-a="home">رجوع</button></div></div>`},
-cats(){const p=S.picks,n=p[0].length+p[1].length,t=n>=6?-1:p[0].length<=p[1].length?0:1,K=S.game==='sj'?SK:WK;
+cats(){const p=S.picks,n=p[0].length+p[1].length,t=n>=6?-1:p[0].length<=p[1].length?0:1,K=S.game==='sj'?sjKeys():WK;
  return `<div class="hd"><button class="line" data-a="setup">رجوع</button><div class="pill">${t<0?'جاهزين!':`${esc(S.teams[t])} يختار · ${p[t].length+1} من 3`}</div><button class="line" data-a="rand">عشوائي</button></div>
  <div class="cats">${K.map(k=>{const w=p[0].includes(k)?0:p[1].includes(k)?1:-1,c=cat(k);return `<button class="cat ${w<0?'':'p'+w}" data-a="cat" data-k="${k}" aria-pressed="${w>=0}" ${w<0&&t<0?'disabled':''}><i>${c.i}</i><b>${c.n}</b></button>`}).join('')}</div>
  <div class="row"><button class="gold" data-a="begin" ${t<0?'':'disabled'}>يلا نلعب</button></div>`},
@@ -143,13 +161,13 @@ board(){const o=[0,1,2].flatMap(i=>[S.picks[0][i],S.picks[1][i]]);
 q(){const q=S.q,v=VALS[q.n%3],c=cat(q.k),L=S.life[S.turn],tf=!isW(q.k)&&qOf(q)[2]==='TF';
  const hp=(j,n)=>`<button class="hp" data-a="help" data-j="${j}" ${L[j]>0&&!q.show&&!q.steal&&!(j==='let'&&(q.let||tf)||j==='mc'&&q.opts||j==='duo'&&q.duo)?'':'disabled'}>${n}<b>${'●'.repeat(L[j])||'○'}</b></button>`;
  let body,act;
- if(!isW(q.k)){const x=qOf(q),m=x[3]||'',pc=q.show?picOf(q.k,x):'',qr=q.k==='ayah'||q.k==='complete',md=media(m),lead=/^[qa]:/.test(m)?m.slice(2):'';
+ if(!isW(q.k)){const x=qOf(q),m=x[3]||'',pc=q.show&&!isP(x)?picOf(q.k,x):'',qr=q.k==='ayah'||q.k==='complete',md=media(m),lead=/^[qa]:/.test(m)?m.slice(2):'';
   body=`<div class="tags"><span class="tag v">${v}</span><span class="tag">${c.i} ${c.n}</span>${lead?`<span class="tag">${esc(lead)}</span>`:md?`<span class="tag">${esc(x[0])}</span>`:''}</div>
-  <div class="qb ${md?'v':''} ${pc?'hp2':''}">${md||`<div class="qx"><p class="qt ${qr?'qr':''}" dir="auto">${esc(x[0])}</p></div>`}${pc?`<div class="pic" ${pc[0]==='w'?`data-p="${esc(pc)}" data-f="${x[4]?.[0]==='w'?FLAG[x[1]]||'':''}"`:''}>${pc[0]==='f'?flagDiv(pc):''}</div>`:''}</div>
+  <div class="qb ${md?'v':''} ${pc?'hp2':''}">${q.fail?`<div class="qx"><p class="qt">الصورة ما فتحت، تأكد من النت</p></div>`:md||`<div class="qx"><p class="qt ${qr?'qr':''}" dir="auto">${esc(x[0])}</p></div>`}${pc?`<div class="pic" ${pc[0]==='w'?`data-p="${esc(pc)}" data-f="${x[4]?.[0]==='w'?FLAG[x[1]]||'':''}"`:''}>${pc[0]==='f'?flagDiv(pc):''}</div>`:''}</div>
   ${q.let&&!q.show?`<div class="hint ${qr?'qr':''}" dir="auto">${esc(firsts(x[1]))}</div>`:''}
   ${q.opts?`<div class="opts">${q.opts.map((o,i)=>`<button class="opt ${q.k==='complete'?'qr':''} ${q.show&&o===x[1]?'ok':q.bad.includes(i)?'no':''}" dir="auto" data-a="opt" data-i="${i}" ${q.show||q.bad.includes(i)?'disabled style="opacity:1"':''}>${esc(o)}</button>`).join('')}</div>`:''}
   ${q.show&&!q.opts?`<div class="ans ${q.k==='complete'?'qr':''}" dir="auto">${esc(x[1])}</div>`:''}`;
-  act=q.show?award('محد جاوب'):'<button class="gold" data-a="show">الجواب</button><button class="line" data-a="cancel" style="flex:0 1 auto">رجوع</button>';
+  act=q.fail?'<button class="gold" data-a="other">غيّر السؤال</button><button class="line" data-a="cancel" style="flex:0 1 auto">رجوع</button>':q.show?award('محد جاوب'):'<button class="gold" data-a="show">الجواب</button><button class="line" data-a="cancel" style="flex:0 1 auto">رجوع</button>';
  }else{const w=decode(q.code);
   body=`<div class="tags"><span class="tag v">${v}</span><span class="tag">${c.i} ${c.n}</span>${q.duo?'<span class="tag">ممثلين اثنين</span>':''}</div><div class="qb">${q.show?`<div class="qx"><p class="qt" dir="auto">${esc(w.w)}</p></div>`:`${qr(w.w)}<div class="cd"><span>صوّر الباركود</span><small>أو اكتب الرقم بشاشة الممثل</small><div class="code">${q.code}</div></div>`}</div>`;
   act=award('محد عرف')+`<button class="line" data-a="show">${q.show?'خبّها':'اكشفها'}</button>`}
@@ -196,6 +214,8 @@ const worth=()=>S.game==='alf'?(S.alf.r===1&&S.alf.faz?100:PT[S.alf.r]):VALS[S.q
 function ask(A){Object.assign(A,{left:S.secs.alf,max:S.secs.alf,run:true,show:false,faz:false,steal:false})}
 
 const act={
+ tm(){dlg(`بوسترات الأفلام والمسلسلات<ol class="tms"><li>سوّ حساب مجاني بموقع themoviedb.org</li><li>من Settings ثم API انسخ API Key</li><li>الصقه هني، ويثبت بهالجهاز بس</li></ol><input id="tk" type="password" autocomplete="off" placeholder="API Key" value="${esc(tmdb)}"><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small>`,[['حفظ','tmSave'],['إلغاء','x']])},
+ async tmSave(d){const v=d.v.trim();if(!v){tmdb='';save('tmdb-key','');render();return}const o=tmdb;tmdb=v;let m='البوسترات اشتغلت، بتلقى فئتين جديدة أول القائمة';try{await tm('configuration');save('tmdb-key',v)}catch(e){tmdb=o;m=e===401?'المفتاح غلط، انسخه مرة ثانية':'ما قدرنا نتأكد، شيّك على النت'}render();dlg(m,[['تم','x']])},
  color(d){const i=+d.i,o='الفريق '+COL[S.cols[i]][1];if(S.teams[i]===o)S.teams[i]='الفريق '+COL[d.n][1];S.cols[i]=+d.n;render()},
  checkUpd(){upMsg='قاعد أشيّك...';render();native?native.check():webCheck(true)},
  update(){if(upd.kind==='site'){location.reload();return}if(upd.kind==='apk'){upMsg='قاعد أنزّل...';render()}native.apply(upd.kind)},
@@ -204,13 +224,14 @@ const act={
  resume(){S.screen=S.resume||'home';render()},
  go(){S.picks=[[],[]];if(S.game==='alf')newAlf();else go('cats')},
  cat(d){for(const i of[0,1]){const j=S.picks[i].indexOf(d.k);if(j>=0){S.picks[i].splice(j,1);return render()}}const p=S.picks;p[p[0].length<=p[1].length?0:1].push(d.k);render()},
- rand(){const K=shuffle((S.game==='sj'?SK:WK).filter(k=>!S.picks.flat().includes(k)));for(const i of[0,1])while(S.picks[i].length<3)S.picks[i].push(K.pop());render()},
+ rand(){const K=shuffle((S.game==='sj'?sjKeys():WK).filter(k=>!S.picks.flat().includes(k)));for(const i of[0,1])while(S.picks[i].length<3)S.picks[i].push(K.pop());render()},
  begin(){S.score=[0,0];S.turn=Math.random()<.5?0:1;S.board={};S.alf=null;S.picks.flat().forEach(k=>S.board[k]=[-1,-1,-1,-1,-1,-1]);S.qs={};S.life=[0,1].map(()=>({let:2,mc:2,swap:1,time:1,duo:1}));go('board');startScene(turnScene)},
  open(d){const n=+d.i,v=VALS[n%3],id=d.k+n,w=isW(d.k),s=S.secs[w?'wlk':S.game];let q=S.qs[id]; // السؤال يثبت على خانته لين ينتهي
   if(!q){q={k:d.k,n,left:s,max:s,show:false,steal:false,bad:[]};if(w)q.code=pickWord(d.k,v);else Object.assign(q,pickQ(d.k,v))}
-  ps=[];if(q.left<=0)q.left=q.max;q.run=!w&&!q.show;S.q=S.qs[id]=q;if(!w)preload(qOf(q));go('q')},
- time(){const q=cur();if(q.show&&!qW())return;if(q.left<=0)q.left=q.max;q.run=!q.run;q.run?run():stop();drawTime();snap()},
+  ps=[];if(q.left<=0)q.left=q.max;q.run=!w&&!q.show;S.q=S.qs[id]=q;if(!w)preload(qOf(q));const ph=!w&&isP(qOf(q))&&!q.show;if(ph)q.run=false;go('q');if(ph)startPhoto(q)},
+ time(){const q=cur();if(q.show&&!qW()||q.fail||$('.md.wait'))return;if(q.left<=0)q.left=q.max;q.run=!q.run;q.run?run():stop();drawTime();snap()},
  show(){const q=cur();if(qW()){q.show=!q.show}else{q.show=true;q.run=false}render()},
+ other(){const q=S.q;Object.assign(q,pickQ(q.k,VALS[q.n%3]),{fail:false,let:false,opts:null,bad:[]});render();if(isP(qOf(q)))startPhoto(q)},
  cancel(){stop();S.q.run=false;S.q=null;go('board')},
  help(d){const q=S.q,L=S.life[S.turn];if(!(L[d.j]>0))return;L[d.j]--;if(d.j==='let')q.let=true;if(d.j==='mc')q.opts=options(q);if(d.j==='swap'){q.code=pickWord(q.k,VALS[q.n%3],q.code);q.show=false}if(d.j==='time'){q.left+=30;q.max=Math.max(q.max,q.left)}if(d.j==='duo')q.duo=true;render()},
  opt(d){const q=S.q,x=qOf(q),i=+d.i;if(q.show)return;if(q.opts[i]===x[1]){q.show=true;q.run=false;const w=who();render();setTimeout(()=>closeQ(w,worth()),700)}else{q.bad.push(i);if(q.steal){q.show=true;q.run=false;render()}else steal()}},
@@ -227,17 +248,17 @@ let busy=false,eI=0;
 function startRound(){go('aq');turnScene()}
 function newAlf(){S.score=[0,0];S.turn=Math.random()<.5?0:1;S.board={};S.q=null;S.alf={r:0,i:0,res:[],qs:round(0)};ask(S.alf);S.alf.run=false;go('ai');startScene()}
 function dlg(t,b){$('.dlg')?.remove();const e=document.createElement('div');e.className='dlg';e.innerHTML=`<div role="dialog" aria-modal="true"><h2>${t}</h2><div class="row">${b.map(([n,a],i)=>`<button class="${i?'line':'gold'}" data-a="${a}" data-d="1">${n}</button>`).join('')}</div></div>`;document.body.append(e)}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(b.dataset.d)$('.dlg')?.remove();act[b.dataset.a]({...b.dataset})});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const d={...b.dataset,v:$('#tk')?.value||''};if(b.dataset.d)$('.dlg')?.remove();act[b.dataset.a](d)});
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='t0'||t.id==='t1'){const i=+t.id[1];S.teams[i]=t.value.trim()||'الفريق '+COL[S.cols[i]][1];snap()}if(t.id==='secs'){S.secs[S.game]=+t.value;snap()}});
 // أسهم الريموت والكيبورد
 document.addEventListener('keydown',e=>{if(sc.className&&['Enter',' ','Escape'].includes(e.key)){e.preventDefault();endScene();return}
  if(S.screen==='actor'&&/^\d$/.test(e.key)){act.pin({x:e.key});return}
  const D={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!D||/INPUT|SELECT/.test(document.activeElement.tagName)&&D[0])return;
- const all=[...document.querySelectorAll($('.dlg')?'.dlg button':'#app button:not(:disabled),#app input,#app select')],c=document.activeElement,r=all.includes(c)?c.getBoundingClientRect():null;e.preventDefault();if(!r){all[0]?.focus();return}
+ const all=[...document.querySelectorAll($('.dlg')?'.dlg button,.dlg input':'#app button:not(:disabled),#app input,#app select')],c=document.activeElement,r=all.includes(c)?c.getBoundingClientRect():null;e.preventDefault();if(!r){all[0]?.focus();return}
  let best,bs=1e9;for(const x of all){if(x===c)continue;const q=x.getBoundingClientRect(),dx=q.x+q.width/2-r.x-r.width/2,dy=q.y+q.height/2-r.y-r.height/2,m=dx*D[0]+dy*D[1],o=Math.abs(dx*D[1])+Math.abs(dy*D[0]);if(m>4&&m+o*2.5<bs){bs=m+o*2.5;best=x}}best?.focus()});
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(fit,80)});document.fonts?.ready.then(()=>fit());
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{fit();drawPhoto()},80)});document.fonts?.ready.then(()=>fit());
 window.onBack=()=>{if($('.dlg')){$('.dlg').remove();return true}if(sc.className){endScene();return true}if(S.screen==='home')return false;if(S.screen==='q')act.cancel();else act.home();return true};
-function boot(d){const o=d&&d.screen&&d.secs?d:load('ymh-state',null);S=Object.assign(fresh(),o&&o.secs&&o.picks?o:{});if(S.cols?.length!==2)S.cols=[0,1];if(!S.qs)S.qs={};if(S.q){S.q.run=false;S.qs[S.q.k+S.q.n]=S.q}if(S.life&&S.life[0].let===undefined)S.board={};if(S.alf)S.alf.run=false;if(!(d&&d.screen))S.screen='home';render()}
+function boot(d){const o=d&&d.screen&&d.secs?d:load('ymh-state',null);S=Object.assign(fresh(),o&&o.secs&&o.picks?o:{});if(S.cols?.length!==2)S.cols=[0,1];if(!S.qs)S.qs={};if(S.q){S.q.run=false;S.qs[S.q.k+S.q.n]=S.q}if(S.ver!==VER.v){S.ver=VER.v;S.qs={};S.q=null}if(S.life&&S.life[0].let===undefined)S.board={};if(Object.keys(S.board).some(k=>S.game==='sj'&&!sjKeys().includes(k)||S.game==='wlk'&&!WK.includes(k)))S.board={},S.q=null;for(const [id,q] of Object.entries(S.qs))if(!isW(q.k)&&!SJ[q.k]?.q[q.l]?.[q.i])delete S.qs[id];if(S.alf)S.alf.run=false;if(!(d&&d.screen))S.screen='home';render()}
 hot?.ready?hot.ready(boot):boot(hot?.data);
 if(native)native.ready();else if(onWeb)webCheck();
 }
