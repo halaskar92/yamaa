@@ -210,3 +210,10 @@ button:active{transform:scale(.95)}button:disabled{opacity:.32;cursor:default}
 .ph{position:relative;flex:1 1 100%;width:100%}.cvs{border-radius:12px;box-shadow:0 3px 14px #0006;display:block}.ph.wait .cvs{display:none}
 .ld{display:none}.ph.wait .ld{display:block;width:16vmin;height:16vmin;border-radius:50%;border:1.4vmin solid #4d081722;border-top-color:#a3142f;animation:spin 1s linear infinite}
 .tms{text-align:start;font:500 clamp(14px,2.6vmin,22px)/1.6 Tajawal;margin:.6em 0;padding-inline-start:1.4em}.dlg input{width:min(90vw,460px);font-size:18px;padding:.6em;border:0;border-radius:12px;background:var(--cream);color:var(--wine);direction:ltr}.dlg small{display:block;font:500 11px/1.4 Tajawal;opacity:.6;margin-top:.7em;direction:ltr}.dlg>div{max-width:94vw}
+
+/* تأكيد الخروج */
+.sc2{display:grid;grid-template-columns:1fr 1fr;gap:var(--g);margin-top:.5em}
+.sc2 div{border-radius:14px;padding:.45em .5em;font:800 clamp(13px,3vmin,24px)/1.25 Tajawal;min-width:0;overflow-wrap:anywhere}
+.sc2 b{display:block;font:400 clamp(30px,9vmin,84px)/1 Lalezar}
+.dlg h2 p{font:500 clamp(14px,3vmin,24px)/1.4 Tajawal;margin:.5em 0 0;opacity:.85}
+.toast{position:fixed;inset-inline:0;bottom:max(18px,env(safe-area-inset-bottom));margin:auto;width:max-content;max-width:90vw;z-index:20;background:var(--cream);color:var(--wine);font:800 clamp(14px,3vmin,24px)/1.3 Tajawal;padding:.6em 1.2em;border-radius:99px;box-shadow:0 4px 18px #0008;animation:pop .3s both}

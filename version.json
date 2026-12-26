@@ -1,12 +1,12 @@
 {
- "v": 5,
- "name": "1.4",
- "notes": "صور مع الأجوبة بالألعاب الثلاث: سين جيم وألف بائية وولا كلمة، وفئتين جديدة: بوستر أنمي وبوستر كرتون",
+ "v": 6,
+ "name": "1.5",
+ "notes": "الرجوع ما يطلعك من اللعبة: يسألك أول ويعطيك النتيجة، وتقدر تكملها بعدين",
  "minApk": 2,
  "files": {
   "index.html": "0f798bbe1e1c98a7f4303e1cb97a64b4666c44cc47441cdfea390361d2992201",
-  "style.css": "4bcdafc05f0682ec2b72cb1b49abe8a23bfdc014aaadb366d96e0b3622cb33cf",
-  "app.js": "9a26322010e8747ac3bf506c5b07c9c4156f28e4f2d809f32b669f6795d90eac",
+  "style.css": "076ab561f2661b98f149b4f99bc62f73888c108b41c41b05064f1ae1e0adcb25",
+  "app.js": "ca987fef792edb3c873d273b51c25e695d61c0a8f97972326a555c92879cf63f",
   "qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
   "w.html": "5e8d0cda0a664a91533acf08031bc3f93a80fb84583ce8bc7bd0138cb785ffaf",
   "words.js": "e0a455419f6ae93b17386f640a5777f84648381cd25b279391029f2f0f5a667c",
