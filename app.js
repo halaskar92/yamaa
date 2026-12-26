@@ -1,5 +1,5 @@
 {
-const VER={v:2,name:'1.1'};
+const VER={v:3,name:'1.2'};
 // ===== أدوات =====
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
