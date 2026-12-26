@@ -186,3 +186,22 @@ button:active{transform:scale(.95)}button:disabled{opacity:.32;cursor:default}
  .ctr h2{font-size:clamp(15px,4vmin,36px)}
  .half{width:100%;padding:0 6%}.half.h0{top:0;bottom:46%;clip-path:polygon(0 0,100% 0,100% 100%,0 85%)}.half.h1{top:46%;bottom:0;clip-path:polygon(0 0,100% 15%,100% 100%,0 100%)}
 }
+
+/* التحديث */
+.upd{display:flex;align-items:center;justify-content:space-between;gap:1em;width:100%;max-width:1250px;margin:0 auto;background:#1c030a;border-radius:var(--r);padding:.5em .8em;box-shadow:inset 0 0 0 2px var(--gold);animation:up .4s both}
+.upd b{display:block;font:400 1.25em/1.2 Lalezar;color:var(--gold)}.upd span{font-size:.92em}.upd .gold{flex:none;font-size:1.3em}
+.ver{color:var(--mut)}
+
+/* ألوان الفرق */
+.sw{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}.sw button{flex:1 1 26px;max-width:46px;min-height:clamp(26px,5vmin,40px);padding:0;border-radius:9px}.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px #fff}.sw button:disabled{opacity:.18}
+/* صور الأجوبة */
+.qx{flex:1 1 55%;height:100%;display:flex;align-items:center;justify-content:center;min-height:0}
+.pic{flex:0 1 44%;height:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+.pic img{max-width:100%;max-height:calc(100% - 1.3em);min-height:0;border-radius:12px;box-shadow:0 3px 12px #0005;object-fit:contain}
+.pic small{font-size:11px;opacity:.6}.pic .fl{height:auto;width:min(100%,46vh);max-height:100%}
+.hp2 .md{flex:1 1 50%}
+/* باركود */
+.qrc{height:min(100%,62vmin);aspect-ratio:1;max-width:60%;border-radius:12px;flex:0 1 auto;min-height:0}
+.cd{text-align:center;font:400 clamp(20px,4.6vmin,50px)/1.15 Lalezar;flex:0 1 auto}.cd small{display:block;font:500 clamp(12px,2.2vmin,22px)/1.3 Tajawal;opacity:.75}.cd .code{font-size:clamp(40px,12vmin,130px)}
+.cat b{padding:0 2px;text-align:center}.face b{padding:0 3px}
+@media(orientation:portrait){.qb{flex-direction:column}.qx{width:100%;flex:1 1 50%}.pic{flex:1 1 50%;width:100%}.qrc{max-width:86%;height:auto;width:min(86%,52vh)}.pic .fl{width:min(70%,30vh)}.lt{width:clamp(58px,17vmin,150px)}}

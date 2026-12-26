@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ولا كلمة</title>
+<style>@font-face{font-family:L;src:url(lalezar-arabic-400-normal.woff2);unicode-range:U+0600-06FF}
+*{box-sizing:border-box}body{margin:0;height:100dvh;background:radial-gradient(110% 70% at 50% 0,#a3142f,#5c0b1c 50%,#2b050e);color:#fff5e6;font:18px/1.4 L,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;text-align:center}
+#w{font-size:clamp(38px,13vw,90px);line-height:1.2;background:#fff4df;color:#4d0817;border-radius:22px;padding:.35em .5em;width:100%;max-width:700px;overflow-wrap:break-word}
+#w.h{background:#1c030a;color:#e3b3bb;font-size:26px;padding:2em 1em}button{font:28px/1 L,sans-serif;border:0;border-radius:18px;padding:18px 44px;background:#ffc93c;color:#4d0817}p{margin:0;color:#e3b3bb}</style></head>
+<body><p id="p">لا تخلي أحد يشوف تلفونك</p><div id="w" class="h" dir="auto">اضغط الزر عشان تشوف الكلمة</div><button id="b">اكشف الكلمة</button>
+<script>
+const $=i=>document.getElementById(i);let on=false,word='';
+function read(){on=false;try{const b=Uint8Array.from(atob(location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)^90);word=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){word=''}draw()}
+function draw(){$('w').className=on?'':'h';$('w').textContent=on?word:word?'اضغط الزر عشان تشوف الكلمة':'صوّر الكود من شاشة اللعبة';$('b').textContent=on?'خبّها':'اكشف الكلمة';$('b').hidden=!word}
+$('b').onclick=()=>{on=!on;draw()};addEventListener('hashchange',read);document.addEventListener('visibilitychange',()=>{if(document.hidden){on=false;draw()}});read();
+</script></body></html>

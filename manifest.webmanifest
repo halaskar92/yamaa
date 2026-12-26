@@ -1,1 +1,1 @@
-{"name":"يمعة","short_name":"يمعة","lang":"ar","dir":"rtl","start_url":"./","display":"fullscreen","background_color":"#2b050e","theme_color":"#2b050e","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{"name": "يمعة", "short_name": "يمعة", "lang": "ar", "dir": "rtl", "start_url": "./", "display": "fullscreen", "background_color": "#2b050e", "theme_color": "#2b050e", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
